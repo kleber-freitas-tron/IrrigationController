@@ -1,0 +1,52 @@
+@page { size: 338.67mm 190.5mm; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { font-family: "Segoe UI", Arial, sans-serif; color: #1d2733; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+:root {
+  --ink: #1d2733; --muted: #5b6b7c; --line: #d9e1e8; --bg: #f4f7f9;
+  --brand: #0b6e4f; --brand2: #0e8f68; --accent: #1f6fb2; --warn: #b5541c; --bad: #b3261e; --good: #0b6e4f;
+}
+.slide { width: 338.67mm; height: 190.5mm; padding: 13mm 16mm 11mm; position: relative; overflow: hidden; page-break-after: always; break-after: page; background: #fff; display: flex; flex-direction: column; }
+.slide:last-child { page-break-after: auto; break-after: auto; }
+.slide .foot { position: absolute; left: 16mm; right: 16mm; bottom: 5.5mm; font-size: 8.5pt; color: var(--muted); display: flex; justify-content: space-between; border-top: 0.3mm solid var(--line); padding-top: 1.6mm; }
+.kicker { font-size: 9.5pt; letter-spacing: .12em; text-transform: uppercase; color: var(--brand); font-weight: 600; margin-bottom: 1.5mm; }
+h1 { font-size: 34pt; line-height: 1.08; font-weight: 700; }
+h2 { font-size: 21pt; line-height: 1.15; font-weight: 700; margin-bottom: 5mm; max-width: 270mm; }
+h3 { font-size: 12.5pt; font-weight: 700; margin-bottom: 1.8mm; }
+p, li { font-size: 11pt; line-height: 1.42; }
+ul { padding-left: 5mm; } li { margin-bottom: 1.3mm; }
+.small, .small li, .small p { font-size: 9.6pt; }
+.muted { color: var(--muted); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6mm; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5mm; }
+.card { border: 0.3mm solid var(--line); border-radius: 2.5mm; padding: 4.5mm 5mm; background: #fff; }
+.card.tint { background: var(--bg); border-color: transparent; }
+.card.green { border-left: 1.4mm solid var(--brand); }
+.card.red { border-left: 1.4mm solid var(--bad); }
+.card.blue { border-left: 1.4mm solid var(--accent); }
+.card.orange { border-left: 1.4mm solid var(--warn); }
+table { width: 100%; border-collapse: collapse; font-size: 9.8pt; }
+th, td { text-align: left; padding: 1.55mm 2.4mm; border-bottom: 0.25mm solid var(--line); vertical-align: top; line-height: 1.32; }
+th { font-weight: 600; color: var(--muted); font-size: 8.8pt; text-transform: uppercase; letter-spacing: .05em; border-bottom: 0.4mm solid var(--ink); }
+td.y { color: var(--good); font-weight: 600; } td.n { color: var(--bad); font-weight: 600; } td.m { color: var(--warn); font-weight: 600; }
+.tag { display: inline-block; font-size: 8pt; font-weight: 600; padding: .5mm 2mm; border-radius: 5mm; background: #e5f2ed; color: var(--brand); margin-right: 1.5mm; }
+.tag.b { background: #e3eef8; color: var(--accent); } .tag.o { background: #fbeee5; color: var(--warn); } .tag.r { background: #fbe9e8; color: var(--bad); }
+.big { font-size: 26pt; font-weight: 700; color: var(--brand); line-height: 1; }
+.cover { background: linear-gradient(135deg, #0b3d2e 0%, #0b6e4f 60%, #12936c 100%); color: #fff; justify-content: center; padding: 20mm 22mm; }
+.cover .kicker { color: #a8e6cf; }
+.cover p { color: #d7f1e6; font-size: 13pt; max-width: 210mm; margin-top: 6mm; }
+.cover .meta { position: absolute; bottom: 14mm; left: 22mm; font-size: 10pt; color: #a8e6cf; }
+.section { background: var(--bg); justify-content: center; }
+.note { font-size: 9pt; color: var(--muted); margin-top: auto; padding-top: 2mm; }
+.fill { flex: 1; }
+.num { display: inline-flex; width: 7mm; height: 7mm; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 700; font-size: 10pt; align-items: center; justify-content: center; margin-right: 2mm; flex: none; }
+.row { display: flex; align-items: flex-start; gap: 2mm; margin-bottom: 3mm; }
+svg text { font-family: "Segoe UI", Arial, sans-serif; }
+.card .small li, .card .small p, .card p.small, .row p.small { font-size: 12pt; line-height: 1.5; }
+.card li { margin-bottom: 2.4mm; }
+.card h3 { font-size: 14pt; margin-bottom: 3mm; }
+.grid4 .card .small li { font-size: 11.5pt; }
+table { font-size: 10.8pt; }
+th, td { padding: 2mm 2.6mm; }
+.fill { align-items: start; }
+.fill > .card { min-height: 60%; }

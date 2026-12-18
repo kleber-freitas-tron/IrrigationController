@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Controlador de Irrigação MCD033 — Proposta</title>
+<link rel="stylesheet" href="style.css"></head><body>
+
+<!-- 1 CAPA -->
+<section class="slide cover">
+  <div class="kicker">Proposta de novo produto · Plataforma MCD033</div>
+  <h1>Controlador de Irrigação<br>com endpoints LoRa P2P</h1>
+  <p>Análise do concorrente Rain Bird ESP-TM2, do sensor de chuva que ele utiliza e proposta de produto que vai além dele: válvulas sem fio, medição real de chuva e vazão, irrigação ajustada por clima e gestão remota nativa.</p>
+  <div class="meta">Engenharia de Produto · Dezembro 2026 · Documento de discussão interna</div>
+</section>
+
+<!-- 2 RESUMO -->
+<section class="slide">
+  <div class="kicker">Resumo executivo</div>
+  <h2>O ESP-TM2 é um timer cabeado de 2018; o MCD033 permite um sistema de irrigação conectado</h2>
+  <div class="grid3 fill">
+    <div class="card red"><h3>Concorrente</h3>
+      <ul class="small"><li>12 estações, <b>1 por vez</b>, 3 programas, 4 partidas</li>
+      <li>Cada válvula exige <b>fio 24 VAC até o painel</b></li>
+      <li>Chuva = contato seco liga/desliga; sem medição</li>
+      <li>Sem vazão, sem histórico, Wi-Fi vendido à parte</li>
+      <li>Gabinete IP24, uso interno/abrigado</li></ul></div>
+    <div class="card blue"><h3>Base que já temos</h3>
+      <ul class="small"><li>ESP32-C3 + LoRa SX1262 + STM32F030</li>
+      <li>6 relés, 6 DI com EXTI, entrada de hidrômetro, 2 AI 4–20 mA/0–10 V</li>
+      <li>Wi-Fi, 4G Cat-1, RS-485/Modbus, MQTT/TLS, web UI</li>
+      <li>RTC com bateria + NTP, FOTA nos dois MCUs</li>
+      <li>Rede loraSync V4 (TDMA, ACK, repetidor)</li></ul></div>
+    <div class="card green"><h3>Proposta</h3>
+      <ul class="small"><li>Central MCD033-IRR + <b>endpoints LoRa P2P</b> de válvula e sensores</li>
+      <li>Válvulas latch a bateria: <b>zero vala de cabo</b></li>
+      <li>Pluviômetro em mm + frio + umidade do solo</li>
+      <li>Hidrômetro por zona: vazamento, consumo em m³</li>
+      <li>Agenda local no nó: rega <b>mesmo sem rádio</b></li></ul></div>
+  </div>
+  <p class="note">Fontes: manual ESP-TM2 (Rain Bird, D41316, 2019); repositórios mcd033_fw, mcd033_watter_fw, MCD-033-CDA (loraSync V4).</p>
+  <div class="foot"><span>Controlador de Irrigação · MCD033</span><span>2</span></div>
+</section>
+
+<!-- 3 CONCORRENTE FICHA -->
+<section class="slide">
+  <div class="kicker">1 · Concorrente</div>
+  <h2>Rain Bird ESP-TM2: o que o produto entrega</h2>
+  <div class="grid2 fill">
+    <table>
+      <tr><th>Função</th><th>ESP-TM2</th></tr>
+      <tr><td>Estações</td><td>Até 12 (modelos 4/6/8/12) + válvula mestra</td></tr>
+      <tr><td>Simultaneidade</td><td>1 estação + válvula mestra</td></tr>
+      <tr><td>Programas / partidas</td><td>3 programas (A, B, C) · 4 partidas cada</td></tr>
+      <tr><td>Tempo de rega</td><td>1 min a 6 h por estação</td></tr>
+      <tr><td>Ciclos</td><td>Dias da semana, ímpar/par, cíclico, dias bloqueados</td></tr>
+      <tr><td>Ajuste sazonal</td><td>5% a 200%, manual (global ou por programa)</td></tr>
+      <tr><td>Chuva</td><td>Sensor NF (obedecer/ignorar, global ou por estação) · atraso até 14 dias</td></tr>
+      <tr><td>Proteções</td><td>Detecção de curto · atraso entre estações (1 s a 9 h)</td></tr>
+      <tr><td>Bomba</td><td>Via relé PSR110IC/PSR220IC (saída M)</td></tr>
+      <tr><td>Conectividade</td><td>Porta aux. 5 pinos: módulo LNK WiFi (à parte), receptor LIMR</td></tr>
+      <tr><td>Alimentação / gabinete</td><td>230 VAC → 24 VAC · IP24 · bateria de lítio só p/ relógio</td></tr>
+    </table>
+    <div>
+      <div class="card tint" style="margin-bottom:5mm"><h3>Interface</h3>
+        <p class="small">Seletor rotativo com 10 posições (Auto, Off, Data/Hora, Partidas, Tempos, Dias, Ajuste sazonal, Sensor, Manual) + botões −/+, ◀/▶ e Programa. Funções especiais exigem <b>combinações de botões pressionados</b> (ex.: ◀+▶ para ímpar/par, segurar Programa para dias bloqueados).</p></div>
+      <div class="card tint"><h3>Arquitetura</h3>
+        <p class="small">Estrela cabeada: um fio por válvula + comum, todos em 24 VAC partindo do painel. Solenoide AC convencional, <b>1 solenoide por terminal</b>. Não há medição de vazão, pressão ou consumo; o único sensor de campo é o contato do sensor de chuva/frio.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Fonte: Manual de instruções do Controlador ESP-TM2 (PT), Rain Bird</span><span>3</span></div>
+</section>
+
+<!-- 4 FRAQUEZAS -->
+<section class="slide">
+  <div class="kicker">1 · Concorrente</div>
+  <h2>Onde o ESP-TM2 deixa espaço para nós</h2>
+  <div class="grid2 fill" style="gap:5mm 8mm">
+    <div class="row"><span class="num">1</span><div><h3>Instalação cara</h3><p class="small">Vala e cabo multivias do painel até cada válvula. Em áreas grandes o cabo custa mais que o controlador, e um fio rompido derruba a zona sem aviso.</p></div></div>
+    <div class="row"><span class="num">2</span><div><h3>Chuva é binária</h3><p class="small">O sensor só abre um contato acima de um limiar fixo. O controlador não sabe quantos mm choveu, nem quando o solo secou, nem desconta a chuva do próximo ciclo.</p></div></div>
+    <div class="row"><span class="num">3</span><div><h3>Água invisível</h3><p class="small">Sem hidrômetro: cano rompido, aspersor quebrado ou válvula travada aberta só são descobertos na conta de água.</p></div></div>
+    <div class="row"><span class="num">4</span><div><h3>Ajuste manual</h3><p class="small">Ajuste sazonal de 5–200% depende de alguém girar o seletor. Na prática fica em 100% o ano todo e o jardim é regado em excesso no inverno.</p></div></div>
+    <div class="row"><span class="num">5</span><div><h3>Uma zona por vez</h3><p class="small">Com 12 zonas de 20 min, a janela noturna (4 h) é inteira consumida. Sem cálculo hidráulico para abrir 2–3 zonas pequenas em paralelo.</p></div></div>
+    <div class="row"><span class="num">6</span><div><h3>Remoto é opcional</h3><p class="small">Wi-Fi depende do módulo LNK vendido à parte e do Wi-Fi do cliente. Sem 4G, sem alertas de falha, sem histórico, sem multi-site para o paisagista.</p></div></div>
+    <div class="row"><span class="num">7</span><div><h3>UX de 2018</h3><p class="small">Combinações de botões ocultas, programação AM/PM, 3 programas fixos. Erro comum citado no próprio manual: partidas duplicadas causam rega excessiva.</p></div></div>
+    <div class="row"><span class="num">8</span><div><h3>Robustez limitada</h3><p class="small">IP24 (gotas), uso abrigado. Proteção contra surto depende do aterramento da instalação; o manual sugere desligar 2 min se o visor travar.</p></div></div>
+  </div>
+  <div class="foot"><span>Análise Tron sobre o manual ESP-TM2</span><span>4</span></div>
+</section>
+
+<!-- 5 SENSOR DE CHUVA -->
+<section class="slide">
+  <div class="kicker">2 · Sensor de chuva citado no manual</div>
+  <h2>O "sensor de chuva/frio" do ESP-TM2 são as linhas RSD e WR2</h2>
+  <div class="grid3 fill">
+    <div class="card"><span class="tag">Com fio</span><h3 style="margin-top:2mm">RSD-BEx / RSD-CEx</h3>
+      <ul class="small">
+        <li>Discos que absorvem água e incham, empurrando um êmbolo que abre a chave</li>
+        <li>Limiar ajustável no dial: 1/8" a 3/4" (≈3–20 mm)</li>
+        <li>Anel de ventilação regula a secagem; <b>sem tempo de reset especificado</b></li>
+        <li>Chave 3 A @125/250 VAC, usar só em 24 VAC; cabo 7,6 m, 20 AWG</li>
+        <li><b>Só chuva, sem frio</b>; cULus, CE, RCM; IP não informado</li>
+        <li>≈ US$ 30–42</li></ul></div>
+    <div class="card"><span class="tag b">Sem fio</span><h3 style="margin-top:2mm">WR2-RFC / WR2-48</h3>
+      <ul class="small">
+        <li>Mesmo princípio de discos + sensor de temperatura</li>
+        <li>Chuva: 6 níveis 3–13 mm (padrão 6 mm) · Frio: 0,5 / <b>3 °C</b> / 5 °C</li>
+        <li>Rádio 916 MHz (NA) ou 868 MHz (int.), alcance <b>213 m</b> em visada</li>
+        <li>Bateria CR2032, <b>≥ 4 anos</b></li>
+        <li>Interface 4 fios no 24 VAC: suspender/ignorar 72 h; "Quick Shut Off" ≈ 2 min</li>
+        <li>≈ US$ 90–145</li></ul></div>
+    <div class="card"><span class="tag o">Acessório</span><h3 style="margin-top:2mm">LIMR (porta 5 pinos)</h3>
+      <ul class="small">
+        <li><b>Não é sensor</b>: Landscape Irrigation Maintenance Remote</li>
+        <li>Controle remoto de manutenção 900 MHz para o técnico acionar zonas em campo</li>
+        <li>Alcance divulgado até 2,4 km em visada</li>
+        <li>Aparentemente descontinuado; hoje a página indica adaptador ProMax</li>
+        <li>No nosso produto isso vira o <b>app + enlace LoRa</b>, sem acessório</li></ul></div>
+  </div>
+  <p class="note">Contato: os documentos oficiais não dizem "NF" literalmente; o comportamento (abre com chuva) é coerente com a exigência de sensor NF do ESP-TM2. Fontes: rainbird.com/media/1874 (RSD), /1975 e /1968 (WR2), /8383 (catálogo), TB13T008R1.</p>
+  <div class="foot"><span>2 · Sensor de chuva</span><span>5</span></div>
+</section>
+
+<!-- 6 SENSOR: NOSSA PROPOSTA -->
+<section class="slide">
+  <div class="kicker">2 · Sensor de chuva</div>
+  <h2>Discos que incham respondem "molhou?"; nós queremos responder "quanto, e o solo precisa?"</h2>
+  <div class="grid2 fill">
+    <div>
+      <table>
+        <tr><th>Limitação do disco higroscópico</th><th>Consequência</th></tr>
+        <tr><td>Limiar mecânico fixo</td><td>Chuva de 2 mm não conta; de 30 mm conta igual a 7 mm</td></tr>
+        <tr><td>Reset depende de secar o disco</td><td>Pode voltar a regar com solo encharcado, ou bloquear dias a mais</td></tr>
+        <tr><td>Saída liga/desliga</td><td>Sem histórico, sem desconto da chuva na próxima rega</td></tr>
+        <tr><td>Discos envelhecem, sujam</td><td>Deriva sem aviso; o manual sugere lavar e secar 24 h</td></tr>
+        <tr><td>Sem diagnóstico</td><td>Fio rompido parece "sem chuva"; jumper esquecido desativa tudo</td></tr>
+      </table>
+    </div>
+    <div>
+      <div class="card green" style="margin-bottom:4mm"><h3>Endpoint CLIMA (LoRa P2P, bateria)</h3>
+        <ul class="small">
+          <li><b>Pluviômetro de báscula</b> 0,2 mm/pulso (reed switch): mm acumulados e intensidade</li>
+          <li>Temperatura do ar: bloqueio por frio com histerese configurável</li>
+          <li>Entrada opcional para <b>umidade do solo</b> (sonda capacitiva/SDI-12)</li>
+          <li>Heartbeat periódico: sensor mudo = alarme, nunca "sem chuva"</li></ul></div>
+      <div class="card blue"><h3>Lógica no firmware da central</h3>
+        <ul class="small">
+          <li>Chuva &gt; X mm em 24 h → pular rega; parcial → descontar do tempo</li>
+          <li>Retomada por <b>balanço hídrico</b> (chuva − ET), não por disco seco</li>
+          <li>Compatibilidade: entrada DI aceita também RSD/WR2 NF de terceiros</li></ul></div>
+    </div>
+  </div>
+  <div class="foot"><span>2 · Sensor de chuva</span><span>6</span></div>
+</section>
+
+<!-- 7 PLATAFORMA MCD033 -->
+<section class="slide">
+  <div class="kicker">3 · Plataforma MCD033</div>
+  <h2>O que reaproveitamos do MCD033 e o que precisa ser criado</h2>
+  <div class="grid2 fill">
+    <table>
+      <tr><th>Recurso existente</th><th>Uso no controlador de irrigação</th></tr>
+      <tr><td>ESP32-C3 + SX1262 (HT-CT62)</td><td>Agenda, app, nuvem, <b>mestre LoRa P2P</b></td></tr>
+      <tr><td>STM32F030 (M0, 256 KB / 32 KB)</td><td>I/O de tempo real, segurança das saídas</td></tr>
+      <tr><td>6 relés RL1–RL6</td><td>6 zonas cabeadas, ou 5 zonas + bomba/válvula mestra</td></tr>
+      <tr><td>DI1–DI6 com EXTI/debounce</td><td>Sensor de chuva NF, boia, pressostato</td></tr>
+      <tr><td>IN_DIG_HIDROM + EERAM</td><td>Hidrômetro principal com contador não volátil</td></tr>
+      <tr><td>2 AI 4–20 mA / 0–10 V (/002)</td><td>Transdutor de pressão da linha</td></tr>
+      <tr><td>RN8207/8209</td><td>Corrente/tensão da bomba: proteção e consumo</td></tr>
+      <tr><td>Wi-Fi, 4G A7672SA, RS-485, MQTT/TLS</td><td>Remoto nativo, sem módulo à parte</td></tr>
+      <tr><td>RTC DS1302 + NTP, FOTA ESP/STM</td><td>Agenda sem internet; atualização em campo</td></tr>
+      <tr><td>loraSync V4 (TDMA, ACK, repetidor)</td><td>Base do protocolo dos endpoints</td></tr>
+    </table>
+    <div>
+      <div class="card orange" style="margin-bottom:4mm"><h3>Lacunas na central</h3>
+        <ul class="small">
+          <li>Especificação dos relés e da fonte <b>não documentada</b> (esquemático 7587AV1 sem texto): validar 24 VAC / 1 A por zona</li>
+          <li>Sem supervisão de corrente por zona (o ESP-TM2 detecta curto)</li>
+          <li>Rádio único: LoRaWAN <b>ou</b> P2P, não ambos</li></ul></div>
+      <div class="card red"><h3>Lacunas no ecossistema LoRa</h3>
+        <ul class="small">
+          <li>Slaves atuais (MGE/SNU/MDR) não são de baixo consumo</li>
+          <li>Não há nó com <b>ponte H para válvula latch</b></li>
+          <li>Limite de 8 slaves por master no loraSync, 6 na UI</li>
+          <li>Downlink sem criptografia; AES do Monilogger usa ECB com <b>chave de teste FIPS-197</b></li></ul></div>
+    </div>
+  </div>
+  <div class="foot"><span>Fonte: levantamento nos repositórios mcd033_fw, mcd033_watter_fw, MCD-033-CDA</span><span>7</span></div>
+</section>
+
+<!-- 8 ARQUITETURA -->
+<section class="slide">
+  <div class="kicker">4 · Proposta</div>
+  <h2>Arquitetura: central MCD033-IRR + endpoints LoRa P2P</h2>
+  <svg viewBox="0 0 1000 390" style="width:100%;flex:1">
+    <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#5b6b7c"/></marker></defs>
+    <!-- cloud -->
+    <rect x="360" y="8" width="280" height="62" rx="10" fill="#e3eef8" stroke="#1f6fb2"/>
+    <text x="500" y="34" text-anchor="middle" font-size="16" font-weight="700" fill="#1f6fb2">Nuvem Tron / Monitron + App</text>
+    <text x="500" y="56" text-anchor="middle" font-size="12" fill="#1d2733">clima (ET₀, previsão) · alertas · multi-site · histórico</text>
+    <line x1="500" y1="70" x2="500" y2="118" stroke="#5b6b7c" stroke-width="2" marker-end="url(#a)"/>
+    <text x="510" y="98" font-size="12" fill="#5b6b7c">Wi-Fi / 4G · MQTT/TLS</text>
+    <!-- central -->
+    <rect x="300" y="120" width="400" height="105" rx="12" fill="#0b6e4f"/>
+    <text x="500" y="148" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">Central MCD033-IRR</text>
+    <text x="500" y="170" text-anchor="middle" font-size="12" fill="#d7f1e6">ESP32-C3: agenda, web UI local, mestre LoRa P2P · STM32: I/O</text>
+    <text x="500" y="190" text-anchor="middle" font-size="12" fill="#d7f1e6">6 relés: zonas cabeadas + bomba/válvula mestra · DI chuva NF</text>
+    <text x="500" y="210" text-anchor="middle" font-size="12" fill="#d7f1e6">hidrômetro principal · pressão 4–20 mA · energia da bomba</text>
+    <!-- wired left -->
+    <rect x="20" y="135" width="215" height="75" rx="8" fill="#fff" stroke="#d9e1e8"/>
+    <text x="127" y="160" text-anchor="middle" font-size="13" font-weight="700">Campo cabeado</text>
+    <text x="127" y="180" text-anchor="middle" font-size="11.5" fill="#5b6b7c">válvulas 24 VAC existentes</text>
+    <text x="127" y="197" text-anchor="middle" font-size="11.5" fill="#5b6b7c">bomba · sensor RSD/WR2</text>
+    <line x1="300" y1="172" x2="238" y2="172" stroke="#5b6b7c" stroke-width="2" marker-end="url(#a)"/>
+    <!-- app local right -->
+    <rect x="765" y="135" width="215" height="75" rx="8" fill="#fff" stroke="#d9e1e8"/>
+    <text x="872" y="160" text-anchor="middle" font-size="13" font-weight="700">Acesso local</text>
+    <text x="872" y="180" text-anchor="middle" font-size="11.5" fill="#5b6b7c">AP Wi-Fi / BLE no instalador</text>
+    <text x="872" y="197" text-anchor="middle" font-size="11.5" fill="#5b6b7c">funciona sem internet</text>
+    <line x1="700" y1="172" x2="762" y2="172" stroke="#5b6b7c" stroke-width="2" marker-end="url(#a)"/>
+    <!-- LoRa -->
+    <g stroke="#0b6e4f" stroke-width="1.6" stroke-dasharray="5 4" fill="none">
+      <path d="M500 225 L120 300"/><path d="M500 225 L315 300"/><path d="M500 225 L500 300"/><path d="M500 225 L685 300"/><path d="M500 225 L880 300"/>
+    </g>
+    <rect x="275" y="244" width="450" height="22" rx="11" fill="#e5f2ed"/><text x="500" y="260" text-anchor="middle" font-size="13" font-weight="700" fill="#0b6e4f">LoRa P2P 915–928 MHz · AES-CCM · ACK · agenda local nos nós</text>
+    <g font-size="12" text-anchor="middle">
+      <rect x="35" y="300" width="170" height="80" rx="8" fill="#f4f7f9" stroke="#0b6e4f"/>
+      <text x="120" y="323" font-weight="700" font-size="13">EV-L · Válvula</text><text x="120" y="343" fill="#5b6b7c">1–4 latch 9–12 V</text><text x="120" y="361" fill="#5b6b7c">bateria (+ solar)</text>
+      <rect x="230" y="300" width="170" height="80" rx="8" fill="#f4f7f9" stroke="#0b6e4f"/>
+      <text x="315" y="323" font-weight="700" font-size="13">EV-AC · Válvula</text><text x="315" y="343" fill="#5b6b7c">4 saídas 24 VAC</text><text x="315" y="361" fill="#5b6b7c">p/ setores com energia</text>
+      <rect x="415" y="300" width="170" height="80" rx="8" fill="#f4f7f9" stroke="#0b6e4f"/>
+      <text x="500" y="323" font-weight="700" font-size="13">CLIMA</text><text x="500" y="343" fill="#5b6b7c">pluviômetro · temp.</text><text x="500" y="361" fill="#5b6b7c">umidade do solo</text>
+      <rect x="600" y="300" width="170" height="80" rx="8" fill="#f4f7f9" stroke="#0b6e4f"/>
+      <text x="685" y="323" font-weight="700" font-size="13">VAZÃO</text><text x="685" y="343" fill="#5b6b7c">hidrômetro pulso</text><text x="685" y="361" fill="#5b6b7c">pressão do setor</text>
+      <rect x="795" y="300" width="170" height="80" rx="8" fill="#f4f7f9" stroke="#0b6e4f"/>
+      <text x="880" y="323" font-weight="700" font-size="13">REPETIDOR</text><text x="880" y="343" fill="#5b6b7c">estende alcance</text><text x="880" y="361" fill="#5b6b7c">(já existe no loraSync)</text>
+    </g>
+  </svg>
+  <div class="foot"><span>4 · Arquitetura proposta</span><span>8</span></div>
+</section>
+
+<!-- 9 ENDPOINT VALVULA -->
+<section class="slide">
+  <div class="kicker">4 · Proposta · Endpoint de válvula</div>
+  <h2>EV-L: a válvula sem fio é o diferencial que o ESP-TM2 não tem</h2>
+  <div class="grid3 fill">
+    <div class="card green"><h3>Hardware sugerido</h3>
+      <ul class="small">
+        <li>MCU+rádio de baixo consumo: <b>STM32WLE5</b> (módulo tipo RAK3172 / LoRa-E5), mesmo rádio SX126x da central</li>
+        <li>Ponte H (ex. DRV8833) + boost para 12 V em capacitor: pulso de abrir/fechar de ~50 ms</li>
+        <li>1, 2 ou 4 saídas latch</li>
+        <li>2 entradas: hidrômetro do setor e sensor auxiliar</li>
+        <li>2× AA lítio ou Li-SOCl₂; opção de painel solar 1 W</li>
+        <li>Gabinete <b>IP68</b> para caixa de válvula enterrada</li></ul></div>
+    <div class="card blue"><h3>Comportamento fail-safe</h3>
+      <ul class="small">
+        <li>Todo comando de abrir leva a <b>duração</b>: o nó fecha sozinho mesmo se perder o rádio</li>
+        <li>Agenda dos programas fica <b>replicada no nó</b>: rega continua com a central desligada</li>
+        <li>Bateria baixa: antes de morrer, garante a válvula <b>fechada</b> (reserva no capacitor)</li>
+        <li>Confirmação de estado por ACK + leitura de vazão do setor</li>
+        <li>Tempo máximo absoluto por zona configurável</li></ul></div>
+    <div class="card orange"><h3>Consumo (estimativa a validar)</h3>
+      <ul class="small">
+        <li>Escuta periódica (CAD) a cada 2–4 s ⇒ latência de comando ≤ 4 s</li>
+        <li>Média estimada &lt; 20 µA incluindo 2 ciclos de rega/dia</li>
+        <li>Alvo: <b>≥ 3 anos</b> com 2× AA lítio (referência WR2: 4 anos com CR2032, mas só transmite)</li>
+        <li>Alcance alvo &gt; 1 km em campo aberto (WR2: 213 m)</li>
+        <li>Medir em protótipo antes de prometer</li></ul></div>
+  </div>
+  <div class="foot"><span>4 · Endpoint de válvula</span><span>9</span></div>
+</section>
+
+<!-- 10 PROTOCOLO -->
+<section class="slide">
+  <div class="kicker">5 · Comunicação</div>
+  <h2>Protocolo LoRa P2P: evoluir o loraSync V4, não começar do zero</h2>
+  <div class="grid2 fill">
+    <div>
+      <table>
+        <tr><th>loraSync V4 hoje</th><th>Irrigação precisa</th></tr>
+        <tr><td>TDMA, slot 350 ms, superframe 16 s</td><td>Manter; somar modo <b>sono + CAD</b> para nós a bateria</td></tr>
+        <tr><td>Até 8 slaves por master</td><td><b>32–64 nós</b> por central (≈ 48+ zonas)</td></tr>
+        <tr><td>Canal 0 de pareamento, 16 canais</td><td>Manter; pareamento por QR code no app</td></tr>
+        <tr><td>Sem criptografia</td><td><b>AES-128-CCM</b>, chave por nó, contador anti-replay</td></tr>
+        <tr><td>ACK + 1 retentativa</td><td>Retentativas até o prazo do comando; estado confirmado</td></tr>
+        <tr><td>CMD de aplicação pendente</td><td>CMD: abrir(zona, duração), fechar, agenda, config, hora</td></tr>
+        <tr><td>Anti-pico de 30 s</td><td>Reaproveitar: sequenciamento de válvulas e bomba</td></tr>
+        <tr><td>Sem LBT</td><td>Adicionar LBT/CAD antes de transmitir</td></tr>
+      </table>
+    </div>
+    <div>
+      <div class="card tint" style="margin-bottom:4mm"><h3>Mensagens principais</h3>
+        <ul class="small">
+          <li><b>SYNC</b> (beacon): hora, versão da agenda, flags de chuva/bloqueio global</li>
+          <li><b>CMD</b>: abrir/fechar com duração e ID de execução</li>
+          <li><b>SCHED</b>: fatia da agenda + ajuste do dia (%)</li>
+          <li><b>STATUS</b>: estado das válvulas, pulsos, bateria, RSSI/SNR</li>
+          <li><b>EVENT</b>: vazão anômala, válvula não fechou, tamper</li></ul></div>
+      <div class="card tint"><h3>Regulatório</h3>
+        <p class="small">Operar na faixa 915–928 MHz com potência e ocupação compatíveis com a regulamentação ANATEL de radiação restrita. O rádio da central já opera em 915–920 MHz nos produtos atuais; confirmar enquadramento e homologação do novo endpoint.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Fonte base: "Especificações Rede loraSync - V4.md" (MCD-033-CDA)</span><span>10</span></div>
+</section>
+
+<!-- 11 SOFTWARE -->
+<section class="slide">
+  <div class="kicker">6 · Funcionalidades</div>
+  <h2>Irrigação inteligente: o que o firmware e o app devem fazer</h2>
+  <div class="grid4 fill">
+    <div class="card"><h3>Agenda</h3><ul class="small">
+      <li>Programas e partidas ilimitados (limite prático ≥ 16 / 8)</li>
+      <li>Dias da semana, ímpar/par, intervalo, datas de exclusão</li>
+      <li><b>Ciclo e infiltração</b> automático (o manual do ESP-TM2 só recomenda)</li>
+      <li>Janela permitida (ex.: 22 h–6 h) e restrições municipais</li></ul></div>
+    <div class="card"><h3>Clima</h3><ul class="small">
+      <li>Ajuste sazonal <b>automático</b> por ET₀ (dados online ou estação local)</li>
+      <li>Pular rega por chuva medida e por previsão</li>
+      <li>Bloqueio por frio e por vento</li>
+      <li>Atraso por chuva sem limite de 14 dias</li></ul></div>
+    <div class="card"><h3>Hidráulica</h3><ul class="small">
+      <li>Várias zonas simultâneas respeitando vazão máxima da fonte</li>
+      <li><b>Aprendizado da vazão</b> por zona</li>
+      <li>Alarmes: vazamento, cano rompido, válvula travada, sem água</li>
+      <li>Consumo em m³ por zona/mês</li></ul></div>
+    <div class="card"><h3>Operação</h3><ul class="small">
+      <li>Manual por zona/programa no app e na web local</li>
+      <li>Modo manutenção: acionar zonas em campo pelo celular (substitui o LIMR)</li>
+      <li>Diagnóstico: curto, bateria, sinal, último contato</li>
+      <li>Multi-site e perfis de acesso para paisagistas</li></ul></div>
+  </div>
+  <div class="foot"><span>6 · Funcionalidades</span><span>11</span></div>
+</section>
+
+<!-- 12 COMPARATIVO -->
+<section class="slide">
+  <div class="kicker">7 · Comparativo</div>
+  <h2>ESP-TM2 versus MCD033-IRR proposto</h2>
+  <table style="font-size:11.5pt">
+    <tr><th style="width:24%">Item</th><th style="width:36%">Rain Bird ESP-TM2</th><th>MCD033-IRR + endpoints</th></tr>
+    <tr><td>Zonas</td><td class="m">até 12, todas cabeadas</td><td class="y">6 locais + 48+ sem fio (meta)</td></tr>
+    <tr><td>Simultâneas</td><td class="n">1 + válvula mestra</td><td class="y">várias, limitadas pela vazão da fonte</td></tr>
+    <tr><td>Programas / partidas</td><td class="m">3 / 4</td><td class="y">≥ 16 / 8, ciclo e infiltração</td></tr>
+    <tr><td>Chuva</td><td class="m">contato NF liga/desliga</td><td class="y">mm medidos + NF compatível + previsão</td></tr>
+    <tr><td>Frio</td><td class="m">só com WR2 (acessório)</td><td class="y">temperatura contínua no CLIMA</td></tr>
+    <tr><td>Ajuste sazonal</td><td class="m">manual 5–200%</td><td class="y">automático por ET₀</td></tr>
+    <tr><td>Vazão / vazamento</td><td class="n">não</td><td class="y">hidrômetro geral + por setor, alarmes</td></tr>
+    <tr><td>Remoto</td><td class="m">módulo LNK WiFi à parte</td><td class="y">Wi-Fi e 4G nativos, MQTT/TLS</td></tr>
+    <tr><td>Válvula sem fio</td><td class="n">não</td><td class="y">sim, latch a bateria, IP68</td></tr>
+    <tr><td>Sem internet</td><td class="y">sim (é offline)</td><td class="y">sim: agenda na central e nos nós</td></tr>
+    <tr><td>Atualização</td><td class="n">não</td><td class="y">FOTA na central; OTA LoRa nos nós (fase 3)</td></tr>
+    <tr><td>Gabinete</td><td class="m">IP24, abrigado</td><td class="y">central IP65 (meta), nós IP68</td></tr>
+  </table>
+  <p class="note">Metas marcadas como "meta" dependem de validação de hardware e protótipo.</p>
+  <div class="foot"><span>7 · Comparativo</span><span>12</span></div>
+</section>
+
+<!-- 13 ROADMAP -->
+<section class="slide">
+  <div class="kicker">8 · Plano</div>
+  <h2>Roadmap em fases</h2>
+  <div class="grid4 fill">
+    <div class="card tint"><span class="tag o">Fase 0 · 3–4 sem</span><h3 style="margin-top:2mm">Validação</h3><ul class="small">
+      <li>Abrir esquemático 7587AV1: relés, fonte, DIs</li>
+      <li>Teste de 24 VAC / 1 A nos relés</li>
+      <li>Prova de conceito EV-L em kit STM32WL</li>
+      <li>Medir consumo e alcance</li></ul></div>
+    <div class="card tint"><span class="tag">Fase 1 · MVP</span><h3 style="margin-top:2mm">Central + 1 nó</h3><ul class="small">
+      <li>Firmware de irrigação no ESP32-C3</li>
+      <li>6 zonas locais, bomba, sensor NF, hidrômetro</li>
+      <li>Endpoint EV-L 1 saída</li>
+      <li>loraSync V5 com AES-CCM</li>
+      <li>Web UI local + app básico</li></ul></div>
+    <div class="card tint"><span class="tag b">Fase 2</span><h3 style="margin-top:2mm">Inteligência</h3><ul class="small">
+      <li>Endpoint CLIMA e VAZÃO</li>
+      <li>ET₀ e previsão online</li>
+      <li>Aprendizado de vazão e alarmes</li>
+      <li>EV-L 2/4 saídas, EV-AC</li>
+      <li>32+ nós por central</li></ul></div>
+    <div class="card tint"><span class="tag r">Fase 3</span><h3 style="margin-top:2mm">Escala</h3><ul class="small">
+      <li>Multi-central / multi-site</li>
+      <li>OTA via LoRa para nós</li>
+      <li>Umidade do solo</li>
+      <li>Integração com MCD033 Watter (reservatório + bomba)</li>
+      <li>Homologação ANATEL dos nós</li></ul></div>
+  </div>
+  <p class="note">Prazos indicativos para discussão; dependem de alocação de equipe.</p>
+  <div class="foot"><span>8 · Roadmap</span><span>13</span></div>
+</section>
+
+<!-- 14 RISCOS -->
+<section class="slide">
+  <div class="kicker">9 · Decisões</div>
+  <h2>Riscos, pendências e próximos passos</h2>
+  <div class="grid2 fill">
+    <div class="card red"><h3>Riscos e pontos a validar</h3>
+      <ul class="small">
+        <li><b>Hardware da central sem documentação legível</b>: capacidade dos relés, fonte e isolamento das entradas</li>
+        <li><b>Autonomia do EV-L</b>: estimativa teórica; precisa de medição em protótipo</li>
+        <li><b>Segurança</b>: hoje há chave AES de teste e downlink sem autenticação; inaceitável para um produto que abre válvulas</li>
+        <li><b>Rádio único</b>: escolher P2P implica abrir mão do LoRaWAN na central irrigação</li>
+        <li><b>Três protocolos LoRa</b> no portfólio (Monilogger, Watter, loraSync): consolidar</li>
+        <li>STM32F030 com pouca folga: lógica de irrigação deve ficar no ESP32-C3</li></ul></div>
+    <div class="card green"><h3>Decisões pedidas</h3>
+      <div class="row"><span class="num">1</span><p class="small">Aprovar a arquitetura central + endpoints LoRa P2P, com o loraSync como base do protocolo.</p></div>
+      <div class="row"><span class="num">2</span><p class="small">Escolher o MCU do endpoint (STM32WLE5 sugerido) e comprar kits para a Fase 0.</p></div>
+      <div class="row"><span class="num">3</span><p class="small">Definir o público do MVP: residencial/condomínio (6–12 zonas) ou paisagismo/agro (dezenas de zonas sem fio).</p></div>
+      <div class="row"><span class="num">4</span><p class="small">Definir se o app será novo ou extensão do Monitron.</p></div>
+      <div class="row"><span class="num">5</span><p class="small">Alocar firmware (central e nó), hardware do nó e app.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>9 · Próximos passos</span><span>14</span></div>
+</section>
+
+</body></html>
